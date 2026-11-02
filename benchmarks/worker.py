@@ -20,7 +20,7 @@ import threading
 import time
 import uuid
 
-SCENARIOS = ("read", "write", "slow")
+SCENARIOS = ("read", "write", "slow", "large")
 READ_ORGANIZATIONS = range(1, 51)  # never written to, so read bodies stay fixed
 WRITE_ORGANIZATIONS = range(51, 61)
 
@@ -67,6 +67,8 @@ def make_request(scenario: str, number: int) -> tuple[str, str, bytes]:
         body = json.dumps({"email": f"w-{uuid.uuid4().hex}@example.com",
                            "salary": "1234.50"}).encode()
         return "POST", f"/orgs/{pk}/employees/", body
+    if scenario == "large":
+        return "GET", "/employees/", b""
     return "GET", "/slow/", b""
 
 

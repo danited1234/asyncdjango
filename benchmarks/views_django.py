@@ -52,8 +52,15 @@ async def slow_query(request):
     return JsonResponse({"organization": row.name}, json_dumps_params=COMPACT)
 
 
+async def employee_list(request):
+    employees = Employee.objects.select_related("organization").order_by("id")[:500]
+    data = [employee_json(employee) async for employee in employees]
+    return JsonResponse(data, safe=False, json_dumps_params=COMPACT)
+
+
 urlpatterns = [
     path("orgs/<int:pk>/", organization_detail),
     path("orgs/<int:pk>/employees/", employee_create),
     path("slow/", slow_query),
+    path("employees/", employee_list),
 ]

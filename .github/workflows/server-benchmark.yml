@@ -31,7 +31,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [read, write, slow]
+        scenario: [read, write, slow, large]
         # Small VMs: one core, or two cores and 2 GB of memory with a worker
         # per core. The database stands for a separate host either way.
         machine: [1-cpu, 2-cpu-2gb]

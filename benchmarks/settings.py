@@ -50,3 +50,6 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.AllowAny"],
     "UNAUTHENTICATED_USER": None,
 }
+if STACK.orjson:
+    REST_FRAMEWORK["DEFAULT_RENDERER_CLASSES"] = [
+        "asyncdjango.rest_framework.renderers.ORJSONRenderer"]

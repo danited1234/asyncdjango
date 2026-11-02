@@ -22,6 +22,8 @@ function request()
                                run_id, thread_id, sent)
     return wrk.format("POST", "/orgs/" .. (51 + sent % 10) .. "/employees/",
                       {["Content-Type"] = "application/json"}, body)
+  elseif scenario == "large" then
+    return wrk.format("GET", "/employees/")
   end
   return wrk.format("GET", "/slow/")
 end

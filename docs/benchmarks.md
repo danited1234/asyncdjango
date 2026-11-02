@@ -1,6 +1,6 @@
 # Benchmarks
 
-`benchmarks/` runs the same three endpoints on five Django stacks against the
+`benchmarks/` runs the same four endpoints on the Django stacks below against the
 same PostgreSQL data, so you can compare asyncdjango with the stacks it
 replaces.
 
@@ -9,6 +9,8 @@ replaces.
 | `asyncdjango-drf` | `asyncdjango.asgi.NativeASGIHandler` | `asyncdjango.rest_framework` |
 | `adrf` | Django's `ASGIHandler` | [adrf](https://github.com/em1208/adrf) 0.1.12 |
 | `drf` | Django's `WSGIHandler`, one thread per client | DRF 3.16, synchronous |
+| `asyncdjango-drf-req` | as `asyncdjango-drf`, with `CONNECTION_PER_REQUEST` | `asyncdjango.rest_framework` |
+| `asyncdjango-drf-orjson` | as `asyncdjango-drf`, rendering with `ORJSONRenderer` | `asyncdjango.rest_framework` |
 | `asyncdjango` | `asyncdjango.asgi.NativeASGIHandler` | plain Django async views |
 | `django` | Django's `ASGIHandler` | plain Django async views |
 
@@ -30,6 +32,8 @@ the ORM, the serializers, and the request handler.
   unique-email query) and insert a row.
 - **slow** (`GET /slow/`): one query that waits 50 ms in PostgreSQL
   (`pg_sleep(0.05)`). Database-bound.
+- **large** (`GET /employees/`): one query and 500 serialized rows, about 56 KB
+  of JSON. Mostly serializing and encoding. The charts leave it out.
 
 ## Running it
 

@@ -72,8 +72,17 @@ class SlowQuery(APIView):
         return Response({"organization": row.name})
 
 
+class EmployeeList(APIView):
+    """A large response: one query, 500 serialized rows."""
+
+    async def get(self, request):
+        employees = Employee.objects.select_related("organization").order_by("id")[:500]
+        return Response(await EmployeeSerializer(employees, many=True).adata)
+
+
 urlpatterns = [
     path("orgs/<int:pk>/", OrganizationDetail.as_view()),
     path("orgs/<int:pk>/employees/", EmployeeCreate.as_view()),
     path("slow/", SlowQuery.as_view()),
+    path("employees/", EmployeeList.as_view()),
 ]

@@ -28,7 +28,9 @@ SCENARIO_TITLES = {
     "slow": "I/O-bound: one 50 ms query",
 }
 
-# Rows top to bottom: DRF-style APIs, then plain Django async views. The
+# Stacks and scenarios not listed here are left out of the charts: no further
+# palette color passes the validator beside these. Rows top to bottom: DRF-style
+# APIs, then plain Django async views. The
 # connection-per-request row comes first so that its color (slot 5) only
 # borders slot 1, the pairing that passes the palette validator in both themes.
 ORDER = ["asyncdjango-drf-req", "asyncdjango-drf", "adrf", "drf", "asyncdjango", "django"]

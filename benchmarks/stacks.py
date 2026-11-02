@@ -11,6 +11,7 @@ class Stack:
     interface: str  # "asgi" or "wsgi"
     native: bool  # asyncdjango installed
     connection_per_request: bool = False  # ASYNCDJANGO["CONNECTION_PER_REQUEST"]
+    orjson: bool = False  # DRF renders with ORJSONRenderer
 
 
 STACKS = {stack.key: stack for stack in [
@@ -18,6 +19,8 @@ STACKS = {stack.key: stack for stack in [
           "asgi", True),
     Stack("asyncdjango-drf-req", "asyncdjango.rest_framework, connection per request",
           "benchmarks.views_async_drf", "asgi", True, connection_per_request=True),
+    Stack("asyncdjango-drf-orjson", "asyncdjango.rest_framework, orjson",
+          "benchmarks.views_async_drf", "asgi", True, orjson=True),
     Stack("adrf", "ADRF", "benchmarks.views_async_drf", "asgi", False),
     Stack("drf", "DRF (sync, WSGI)", "benchmarks.views_drf", "wsgi", False),
     Stack("asyncdjango", "asyncdjango + Django views", "benchmarks.views_django",
