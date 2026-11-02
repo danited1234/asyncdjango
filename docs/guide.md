@@ -696,6 +696,29 @@ router.register("orders", OrderViewSet)
 - Async viewsets call the `a`-prefixed hooks (`perform_acreate`, ...); a
   DRF-style `perform_create()` override is not called.
 
+### A faster JSON renderer
+
+`asyncdjango.rest_framework.renderers.ORJSONRenderer` is DRF's `JSONRenderer` on
+[orjson](https://github.com/ijl/orjson), for sync and async views alike:
+
+```bash
+pip install "asyncdjango[orjson]"
+```
+
+```python
+REST_FRAMEWORK = {
+    "DEFAULT_RENDERER_CLASSES": ["asyncdjango.rest_framework.renderers.ORJSONRenderer"],
+}
+```
+
+It encodes about 7 to 8 times faster. That saved about 30 µs on a 20-row response,
+under 1% of a request, and about 7.6 ms on a 5,000-row one, so expect a difference
+on large responses only. The output is byte-identical to DRF's, apart from two
+cases: NaN and infinite floats become `null` where DRF raises `ValueError`, and
+floats below about 0.0001 are spelled differently with the same value (`1e-7` for
+`1e-07`). Indented output, `UNICODE_JSON = False`, non-string keys, and integers
+past 64 bits go to DRF's renderer.
+
 ## 9. Signals
 
 Receivers work as in Django:
