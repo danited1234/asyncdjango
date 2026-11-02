@@ -30,6 +30,7 @@ With `"asyncdjango"` in `INSTALLED_APPS` (and `PATCH_ORM`, the default):
 | `NativeASGIHandler` | Django's request cycle; see the README for what moves off threads. |
 | Async middleware | Function and class middleware with `async_capable = True`, and async `process_view`/`process_exception`/`process_template_response` hooks. |
 | Django's built-in middleware | `MiddlewareMixin`'s `process_request`/`process_response` run natively instead of in a thread for built-ins that do no blocking I/O (session-dependent ones only with the database or signed-cookie session engine). See [guide.md §7](guide.md#7-middleware). |
+| `asyncdjango.rest_framework.renderers.ORJSONRenderer` | DRF's `JSONRenderer` on orjson (optional). Identical output apart from NaN and infinity (`null` instead of `ValueError`) and the spelling of floats below about 0.0001. |
 | `asyncdjango.rest_framework` | ADRF's API (`APIView`, generics, mixins, viewsets, routers, serializers, `@api_view`). |
 
 ## Behavior that differs from sync Django or ADRF
