@@ -18,11 +18,16 @@ from Django REST framework 3.16 (BSD-3-Clause); see docs/upstream.md.
 from __future__ import annotations
 
 import copy
+import datetime
+import decimal
+import functools
+import types
 from collections.abc import Callable, Mapping
 from typing import Any
 
 from django.core.exceptions import ObjectDoesNotExist
 from django.db import models
+from django.utils.functional import Promise
 from rest_framework import fields as drf_fields
 from rest_framework import serializers as drf
 from rest_framework.fields import SkipField
@@ -259,7 +264,51 @@ _FIELD_HOOKS = (
     "_get_model_fields", "build_field", "build_standard_field", "build_relational_field",
     "build_nested_field", "build_property_field", "build_url_field", "build_unknown_field",
 )
+# Per class: [(name, function returning a copy of the field)], or False.
 _built_fields: dict[type, Any] = {}
+
+# DRF fields whose state is only what _copy_leaf() copies or may share.
+_LEAF_FIELDS = frozenset({
+    drf_fields.BooleanField, drf_fields.CharField, drf_fields.EmailField,
+    drf_fields.SlugField, drf_fields.URLField, drf_fields.UUIDField,
+    drf_fields.IntegerField, drf_fields.FloatField, drf_fields.DecimalField,
+    drf_fields.DateTimeField, drf_fields.DateField, drf_fields.TimeField,
+    drf_fields.DurationField, drf_fields.ReadOnlyField, drf_fields.JSONField,
+    SerializerMethodField,
+})
+# Values copy.deepcopy() returns as they are, or that cannot be changed.
+_IMMUTABLE = (
+    str, int, float, type(None), bytes, decimal.Decimal, datetime.date, datetime.time,
+    datetime.timedelta, type, types.FunctionType, types.BuiltinFunctionType, Promise,
+)
+
+
+def _field_copier(field: Any) -> Callable[[], Any]:
+    """A function returning what ``copy.deepcopy(field)`` would.
+
+    DRF copies a field by running its ``__init__()`` again. For a leaf field
+    with immutable arguments, copying the attributes gives the same result.
+    """
+    if type(field) not in _LEAF_FIELDS or field._args:
+        return functools.partial(copy.deepcopy, field)
+    for name, value in field._kwargs.items():
+        if name == "validators":  # shared by DRF's copies too
+            continue
+        values = value.values() if name in ("style", "error_messages") and value else (value,)
+        if not all(isinstance(item, _IMMUTABLE) for item in values):
+            return functools.partial(copy.deepcopy, field)
+    return functools.partial(_copy_leaf, type(field), vars(field))
+
+
+def _copy_leaf(cls: type, state: dict[str, Any]) -> Any:
+    field = object.__new__(cls)
+    attributes = vars(field)
+    attributes.update(state)
+    attributes["style"] = state["style"].copy()
+    attributes["error_messages"] = state["error_messages"].copy()
+    if "_validators" in state:
+        attributes["_validators"] = state["_validators"].copy()
+    return field
 
 
 class _BuildFieldsOnce:
@@ -279,12 +328,13 @@ class _BuildFieldsOnce:
                        or _hook_owner(cls, name) is _BuildFieldsOnce for name in _FIELD_HOOKS):
                 _built_fields[cls] = False
                 return super().get_fields()
-            built = _built_fields[cls] = super().get_fields()
+            built = _built_fields[cls] = [
+                (name, _field_copier(field)) for name, field in super().get_fields().items()]
         elif built is False:
             return super().get_fields()
         if self.url_field_name is None:
             self.url_field_name = api_settings.URL_FIELD_NAME
-        return copy.deepcopy(built)
+        return {name: make_copy() for name, make_copy in built}
 
 
 def _hook_owner(cls: type, name: str) -> type:

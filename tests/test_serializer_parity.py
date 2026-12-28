@@ -115,6 +115,39 @@ class SerializerParityTests(OffloadGuardedTestCase):
         first.fields.pop("email")
         self.assertIn("email", serializer_class().fields)
 
+    async def test_copied_fields_match_drfs_copies(self):
+        serializer_class = employee_serializer(ours)
+        self.assertTrue(serializer_class().fields)  # builds the class's fields
+        mine, theirs = serializer_class().fields, employee_serializer(drf)().fields
+        self.assertEqual(list(mine), list(theirs))
+        for name, field in mine.items():
+            self.assertEqual(repr(field), repr(theirs[name]))
+            self.assertEqual(field.error_messages, theirs[name].error_messages)
+            self.assertEqual([type(v) for v in field.validators],
+                             [type(v) for v in theirs[name].validators])
+
+    async def test_changing_a_copied_field_leaves_other_instances_alone(self):
+        class Sample(ours.ModelSerializer):
+            listed = ours.JSONField(default=[])
+
+            class Meta:
+                model = Employee
+                fields = ["email", "listed"]
+
+        first, second = Sample(), Sample()
+        email = first.fields["email"]
+        email.validators.clear()
+        email.error_messages["blank"] = "changed"
+        email.style["x"] = 1
+        email.required = False
+        first.fields["listed"].default.append(1)
+        for other in (second, Sample()):
+            self.assertTrue(other.fields["email"].validators)
+            self.assertNotEqual(other.fields["email"].error_messages["blank"], "changed")
+            self.assertEqual(other.fields["email"].style, {})
+            self.assertTrue(other.fields["email"].required)
+            self.assertEqual(other.fields["listed"].default, [])
+
     async def test_classes_that_customize_field_building_keep_drfs_path(self):
         class Custom(ours.ModelSerializer):
             class Meta:
