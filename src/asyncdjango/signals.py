@@ -13,11 +13,15 @@ import asyncio
 import logging
 from typing import Any
 
+from django.core.cache import BaseCache, caches, close_caches
+from django.core.handlers.base import reset_urlconf
+from django.core.signals import request_finished
+from django.db import close_old_connections, reset_queries
 from django.dispatch import Signal
 from django.dispatch.dispatcher import NO_RECEIVERS
 
 from .db.bridge import await_, in_native_context
-from .db.scope import run_native
+from .db.scope import _current_scope, run_native
 
 logger = logging.getLogger("django.dispatch")
 
@@ -72,6 +76,33 @@ def send_robust(self: Signal, sender: Any, **named: Any) -> list[tuple[Any, Any]
     return responses
 
 
+# Django's own request_started and request_finished receivers.
+_REQUEST_RECEIVERS = frozenset({
+    reset_queries, close_old_connections, reset_urlconf, close_caches,
+})
+
+
+def needs_no_greenlet(receivers: list[Any]) -> bool:
+    """Whether synchronous ``receivers`` certainly await nothing.
+
+    True for Django's own request receivers, as long as no native scope is
+    active (they could close its connection) and no cache does work on close.
+    """
+    return (
+        _current_scope.get() is None
+        and _REQUEST_RECEIVERS.issuperset(receivers)
+        and (close_caches not in receivers
+             or all(type(cache).close is BaseCache.close
+                    for cache in caches.all(initialized_only=True)))
+    )
+
+
+def finishes_without_greenlet(sender: Any) -> bool:
+    """Whether sending ``request_finished`` certainly awaits nothing."""
+    sync_receivers, async_receivers = _receivers(request_finished, sender)
+    return not async_receivers and needs_no_greenlet(sync_receivers)
+
+
 async def asend(signal: Signal, sender: Any, **named: Any) -> list[tuple[Any, Any]]:
     """``Signal.asend()`` with synchronous receivers run natively, not in a thread.
 
@@ -85,7 +116,8 @@ async def asend(signal: Signal, sender: Any, **named: Any) -> list[tuple[Any, An
             return [(receiver, receiver(signal=signal, sender=sender, **named))
                     for receiver in sync_receivers]
 
-        responses = await run_native(call_sync)
+        responses = (call_sync() if needs_no_greenlet(sync_receivers)
+                     else await run_native(call_sync))
     if async_receivers:
         async_responses = await asyncio.gather(*(
             receiver(signal=signal, sender=sender, **named)

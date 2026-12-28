@@ -45,7 +45,7 @@ from django.core.handlers import base as base_handler
 from django.core.handlers import exception as exception_handler
 from django.core.handlers.asgi import ASGIHandler, get_script_prefix
 from django.db import connections
-from django.http import Http404
+from django.http import Http404, HttpRequest, HttpResponse
 from django.http.multipartparser import MultiPartParserError
 from django.urls import set_script_prefix, set_urlconf
 from django.utils.log import log_response
@@ -59,6 +59,7 @@ from .db.transaction import Atomic
 from .middleware import native_middleware_paths
 from .monitoring import watch_event_loop
 from .signals import asend as native_asend
+from .signals import finishes_without_greenlet
 
 logger = logging.getLogger("asyncdjango.asgi")
 _load_lock = threading.Lock()
@@ -101,6 +102,16 @@ def _request_thread_used() -> bool:
     """
     context = SyncToAsync.thread_sensitive_context.get(None)
     return context is not None and context in SyncToAsync.context_to_thread_executor
+
+
+def _closes_without_greenlet(response: Any) -> bool:
+    """Whether ``response.close()`` runs only Django code that awaits nothing."""
+    return (
+        type(response).close is HttpResponse.close
+        and all(getattr(closer, "__func__", None) is HttpRequest.close
+                for closer in response._resource_closers)
+        and finishes_without_greenlet(response._handler_class)
+    )
 
 
 class NativeASGIHandler(ASGIHandler):
@@ -257,6 +268,8 @@ class NativeASGIHandler(ASGIHandler):
         # thread-local connections; run it where those connections live.
         if _request_thread_used():
             await run_in_request_thread(response.close)
+        elif _closes_without_greenlet(response):
+            response.close()
         else:
             await run_native(response.close)
 

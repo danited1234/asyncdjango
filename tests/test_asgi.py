@@ -3,11 +3,14 @@
 import asyncio
 import threading
 
+from django.core.signals import request_finished, request_started
 from django.db import connections
+from django.http import HttpRequest, HttpResponse
 from django.test import override_settings
 
-from asyncdjango.asgi import NativeASGIHandler
+from asyncdjango.asgi import NativeASGIHandler, _closes_without_greenlet
 from asyncdjango.db import pool_stats
+from asyncdjango.db.bridge import in_native_context
 from asyncdjango.test import ASGIClient
 
 from .test_orm import OffloadGuardedTestCase
@@ -34,6 +37,26 @@ class HandlerTests(OffloadGuardedTestCase):
         self.assertEqual((response.status_code, response.content), (200, b"1"))
         response = await self.client().get("/missing/")
         self.assertEqual(response.status_code, 404)
+
+    async def test_project_request_signal_receivers_can_query(self):
+        counts = []
+
+        def receiver(**kwargs):
+            counts.append((in_native_context(), Organization.objects.count()))
+
+        for signal in (request_started, request_finished):
+            signal.connect(receiver)
+            self.addCleanup(signal.disconnect, receiver)
+        self.assertEqual((await self.client().get("/orgs/")).status_code, 200)
+        self.assertEqual(counts, [(True, 0), (True, 0)])
+
+    async def test_only_plain_responses_close_without_a_greenlet(self):
+        response = HttpResponse()
+        response._handler_class = NativeASGIHandler
+        response._resource_closers.append(HttpRequest().close)
+        self.assertTrue(_closes_without_greenlet(response))
+        response._resource_closers.append(lambda: Organization.objects.count())
+        self.assertFalse(_closes_without_greenlet(response))
 
     @override_settings(
         MIDDLEWARE=["tests.testapp.middleware.SyncCountingMiddleware"],
