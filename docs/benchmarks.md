@@ -11,6 +11,7 @@ replaces.
 | `drf` | Django's `WSGIHandler`, one thread per client | DRF 3.16, synchronous |
 | `asyncdjango-drf-req` | as `asyncdjango-drf`, with `CONNECTION_PER_REQUEST` | `asyncdjango.rest_framework` |
 | `asyncdjango-drf-orjson` | as `asyncdjango-drf`, rendering with `ORJSONRenderer` | `asyncdjango.rest_framework` |
+| `asyncdjango-drf-mw`, `drf-mw` | as `asyncdjango-drf` and `drf`, with the seven middleware of Django's project template | as without |
 | `asyncdjango` | `asyncdjango.asgi.NativeASGIHandler` | plain Django async views |
 | `django` | Django's `ASGIHandler` | plain Django async views |
 
@@ -20,8 +21,9 @@ only the imports and the validation call differ. The plain Django stacks share
 classic synchronous DRF. Every stack gets a connection pool of the same size
 (`BENCH_POOL`, default 20): asyncdjango's own pool, or Django's built-in
 psycopg pool (`OPTIONS["pool"]`, Django 5.1+) for the others. Authentication,
-permissions, and middleware are off in every stack, so the numbers measure
-the ORM, the serializers, and the request handler.
+permissions, and (except in the `-mw` stacks) middleware are off, so the numbers
+measure the ORM, the serializers, and the request handler. The charts leave the
+`-mw` stacks out.
 
 ## Scenarios
 
